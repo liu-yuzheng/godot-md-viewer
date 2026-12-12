@@ -140,6 +140,14 @@ addons/md_viewer/
 
 参考 Godot 官方文档：[编辑器插件](https://docs.godotengine.org/zh-cn/4.x/tutorials/plugins/editor/index.html)
 
+## 仓库
+
+工程位于 `D://Projects//Godot//godot-md-viewer`，用 git 管理（分支 `main`）。
+
+- 只提交源码与文档；`.godot/` 是编辑器缓存，已在 `.gitignore` 里排除
+- `*.uid` 是 Godot 4.4+ 给脚本和资源生成的稳定 ID，**要一起提交**，否则换机器会重新分配
+- 换行统一 LF（`.gitattributes` 里锁的），Windows 上也不会把 CRLF 提交进去
+
 ---
 
 最后，去 `docs/demo.md` 看一眼压力测试文档，那里把各个语法都堆了一遍。
