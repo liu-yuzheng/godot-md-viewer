@@ -80,9 +80,16 @@ func _boot() -> void:
 	_install_loader()
 	fs.scan()
 
-	# 主屏按钮由编辑器在本插件激活后创建，等一帧再找它
+	# 主屏按钮由编辑器在本插件激活后创建，等一帧再找它。
+	# 但如果插件是「在已打开的编辑器里刚勾选启用」的，编辑器重建按钮栏的时机
+	# 可能晚于这里，所以再多补几帧重试（幂等，找到过就不再动作）。
 	await get_tree().process_frame
 	_hide_main_screen_button()
+	for i in range(8):
+		if _hidden_button != null:
+			break
+		await get_tree().process_frame
+		_hide_main_screen_button()
 
 	if OS.get_cmdline_args().has("--md-selftest"):
 		_selftest.call_deferred()
@@ -165,6 +172,9 @@ func _get_plugin_icon() -> Texture2D:
 func _make_visible(visible: bool) -> void:
 	if not is_instance_valid(_panel):
 		return
+	# 编辑器如果重建过顶部按钮栏，借每次切换再摘一次（幂等：已经摘掉时找不到就什么都不做）
+	if visible:
+		_hide_main_screen_button()
 	# 切走时先把编辑中的内容落盘，避免「切到脚本页看代码」把改动丢掉
 	if not visible and _editor != null and _editor.has_method("flush_save"):
 		_editor.call("flush_save")

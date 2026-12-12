@@ -11,6 +11,10 @@
 [![Version](https://img.shields.io/badge/version-1.0.0-brightgreen.svg)](https://github.com/liu-yuzheng/godot-md-viewer/releases)
 [![Stars](https://img.shields.io/github/stars/liu-yuzheng/godot-md-viewer.svg)](https://github.com/liu-yuzheng/godot-md-viewer/stargazers)
 
+![阅读视图：在文件系统里双击 .md，正文铺满主编辑区，右侧自动生成大纲](docs/assets/reading.png)
+
+*阅读视图：双击任意 `.md`，正文铺满主编辑区，右侧是按标题自动生成的大纲。*
+
 ## 为什么需要它
 
 写 Godot 项目的文档、笔记、设计草案，绕不开 Markdown。但工程里的 `.md` 在编辑器里双击只会跳进内置的纯文本视图：没有标题层级，没有表格，图片是一行路径字符串，更别说站内跳转。
@@ -43,7 +47,7 @@
 
 也可以从 GitHub 下载 ZIP（Code → Download ZIP）后只取 `addons/md_viewer/` 那一层。
 
-启用后顶部不会多出按钮：插件会把自己那个主屏按钮摘掉，只保留「双击 `.md` 就打开」这一个入口，不占工具栏。
+启用后顶部不会多出按钮：插件会把自己那个主屏按钮摘掉，只保留「双击 `.md` 就打开」这一个入口，不占工具栏。如果你是**在编辑器已经打开的情况下**才去勾选启用的，那次会话里按钮可能还会留在顶栏，重启编辑器后就没了。
 
 如果希望团队里所有人克隆下来就自动启用，写进 `project.godot` 即可：
 
@@ -63,7 +67,13 @@ enabled=PackedStringArray("res://addons/md_viewer/plugin.cfg")
 
 ### 编辑
 
-点工具栏的 **编辑**（或 `Ctrl + E`），整篇变成可编辑源码，右侧大纲同步变成「点一下把光标送到那行」。源码模式下：
+点工具栏的 **编辑**（或 `Ctrl + E`），整篇变成可编辑源码，右侧大纲同步变成「点一下把光标送到那行」。
+
+![编辑模式：行号、当前行高亮，标题与列表各自着色](docs/assets/editing.png)
+
+*编辑模式（`Ctrl + E`）：行号、当前行高亮、Markdown 语法着色，右上角同时能切回「阅读」。*
+
+源码模式下：
 
 - 行号、当前行高亮、Markdown 语法着色（标题 / 强调 / 行内代码 / 代码块 / 链接各自上色）
 - 列表项末尾回车自动续 `- ` / `1. `（有序列表编号自增），空列表项上再回车就结束列表
