@@ -103,7 +103,7 @@ enabled=PackedStringArray("res://addons/md_viewer/plugin.cfg")
 
 这几条是设计上主动做的取舍，不是 bug：
 
-1. **只读**：没有编辑能力，修改仍用你惯用的编辑器；保存后预览会自动刷新
+1. **不是完整的 Markdown 编辑器**：就地编辑只给到「源码 + 行号 + 语法着色」这层，没有实时预览分屏、图片粘贴上传、表格可视化编辑；重排版仍建议交给惯用编辑器，保存后这边 1 秒内自动刷新
 2. **单窗口 + 历史栈，不做多标签**：Obsidian 的多标签靠 `Ctrl+点击` 新开，这里用 `Alt+←/→` 回退代替；同时只显示一个文档
 3. **会给 `.md` 生成 `.uid` 伴生文件**：因为 `.md` 被注册成了资源类型，Godot 会像对待脚本那样为每个 md 写一个 `xxx.md.uid`。这是引擎行为，建议和 `.gd.uid` 一样一起提交版本库
 4. **段落中间的图片**会降级成 `🖼 alt` 文字，只有独占一行的图片才真正显示——`RichTextLabel` 的行内图片没有可靠的等比缩放写法
@@ -123,7 +123,8 @@ addons/md_viewer/
 │   ├── md_doc.gd               .md 的资源表示（只存路径）
 │   └── md_loader.gd            ResourceFormatLoader：让引擎认识 md
 └── ui/
-	└── md_editor.gd            主编辑区阅读器（正文 / 大纲 / 历史）
+	├── md_editor.gd            主编辑区阅读/编辑器（正文 / 大纲 / 历史栈）
+	└── md_highlighter.gd       源码模式的 Markdown 语法着色
 ```
 
 分了三层，改起来方便：想换成渲染到游戏里，只替换 `md_renderer.gd`；想换界面布局，只动 `md_editor.gd`；解析逻辑 `md_parser.gd` 不依赖编辑器。
