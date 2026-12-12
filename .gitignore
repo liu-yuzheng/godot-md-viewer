@@ -1,0 +1,8 @@
+# Godot 4
+.godot/
+/android/
+*.translation
+
+# 系统
+.DS_Store
+Thumbs.db
