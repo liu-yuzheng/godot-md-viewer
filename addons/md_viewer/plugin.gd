@@ -18,6 +18,11 @@ const MdDocScript = preload("core/md_doc.gd")
 
 const PLUGIN_NAME := "Markdown"
 
+## 插件认的 Markdown 扩展名（与 md_loader.gd 保持一致）
+const MD_EXTS := ["md", "markdown", "mdown"]
+## 启动时清理纯文本标签的扫描上限，避免超大工程卡启动
+const MD_SCAN_LIMIT := 400
+
 ## 候选图标，按顺序取第一个编辑器主题里存在的
 const ICON_CANDIDATES := ["TextFile", "RichTextLabel", "Script", "File", "Help", "Node"]
 
@@ -70,6 +75,10 @@ func _exit_tree() -> void:
 ## 那一步会把 GDScript 重新加载一遍，早先注册的加载器实例会随之失效
 ## （表现为 .md 认不出来、双击退回系统默认程序）。所以等扫描稳定后再注册，
 ## 注册完主动再扫一次，让 .md 被归类成 MdDoc。
+##
+## 但「等扫描结束」只是一次时间猜测，撞上重载就永远装不上（不同工程、不同插件
+## 组合下启动顺序不一样，实测同一个工程两次启动结果都可能不同）。所以现在改成
+## 注册-校验-重试，直到引擎真的认下 .md 为止。
 func _boot() -> void:
 	var fs := EditorInterface.get_resource_filesystem()
 	var guard := 0
@@ -77,8 +86,15 @@ func _boot() -> void:
 		guard += 1
 		await get_tree().process_frame
 
-	_install_loader()
+	await _ensure_loader()
 	fs.scan()
+
+	# 编辑器启动时会还原上次打开过的标签页。如果历史上某个 .md 被当成纯文本打开过，
+	# 它会被还原成一个 TextEditor 标签，并先把 md 以 TextFile 载入资源缓存；
+	# 之后哪怕加载器就位，双击也只会聚焦那个文本标签 —— 表现就是「怎么点都是纯文本」。
+	# 关掉这些残留标签，缓存里的 TextFile 随之释放，md 才会重新认成 MdDoc。
+	if _loader_ready():
+		_reclaim_text_tabs()
 
 	# 主屏按钮由编辑器在本插件激活后创建，等一帧再找它。
 	# 但如果插件是「在已打开的编辑器里刚勾选启用」的，编辑器重建按钮栏的时机
@@ -94,15 +110,89 @@ func _boot() -> void:
 	if OS.get_cmdline_args().has("--md-selftest"):
 		_selftest.call_deferred()
 
+	# 启动竞态兜底：实测「还原标签页」有时会晚于插件初始化好几秒，那时它又会把
+	# md 载成 TextFile。前 6 秒内每秒补一遍（同时确认加载器没被脚本重载弄丢）。
+	for i in range(6):
+		await get_tree().create_timer(1.0).timeout
+		if not is_inside_tree():
+			return
+		if not _loader_ready():
+			await _ensure_loader()
+		if _loader_ready():
+			_reclaim_text_tabs()
+
+
+func _loader_ready() -> bool:
+	return ResourceLoader.get_recognized_extensions_for_type("MdDoc").has("md")
+
+
+## 反复尝试直到加载器真的生效（每次失败都重建实例，避免用失效的旧实例）
+func _ensure_loader() -> void:
+	for attempt in range(16):
+		if _loader_ready():
+			return
+		_install_loader()
+		for i in range(2):
+			await get_tree().process_frame
+	if not _loader_ready():
+		push_warning("[Markdown Viewer] 资源加载器注册失败，.md 仍会被当作纯文本打开；请重启编辑器再试。")
+
 
 func _install_loader() -> bool:
-	if ResourceLoader.get_recognized_extensions_for_type("MdDoc").has("md"):
+	if _loader_ready():
 		return true
 	_loader = load("res://addons/md_viewer/core/md_loader.gd").new()
 	if _loader == null:
 		return false
 	ResourceLoader.add_resource_format_loader(_loader, true)
-	return ResourceLoader.get_recognized_extensions_for_type("MdDoc").has("md")
+	return _loader_ready()
+
+
+# ---------------------------------------------------------------------------
+# 收拾被当成纯文本打开的 .md 标签
+# ---------------------------------------------------------------------------
+
+## 关掉资源缓存里「不是 MdDoc」的那些 md 标签页（典型情况是被当纯文本打开的 TextFile）。
+## 只在缓存里已经有、且类型不对时动手，正常情况什么都不做。
+func _reclaim_text_tabs() -> void:
+	var se := EditorInterface.get_script_editor()
+	if se == null:
+		return
+	for path in _collect_md_paths():
+		if not ResourceLoader.has_cached(path):
+			continue
+		var res = ResourceLoader.load(path)
+		# TextFile 不是 GDScript 能直接引用的类名，这里按「脚本是不是 md_doc.gd」判断
+		var script: Script = res.get_script() if res != null else null
+		if script == null or script.resource_path != MdDocScript.resource_path:
+			se.close_file(path)
+
+
+func _collect_md_paths() -> PackedStringArray:
+	var out := PackedStringArray()
+	var fs := EditorInterface.get_resource_filesystem()
+	if fs == null:
+		return out
+	var root := fs.get_filesystem()
+	if root == null:
+		return out
+	_collect_md_dir(root, out)
+	return out
+
+
+func _collect_md_dir(dir: EditorFileSystemDirectory, out: PackedStringArray) -> void:
+	if out.size() >= MD_SCAN_LIMIT:
+		return
+	for i in range(dir.get_file_count()):
+		var file_name := str(dir.get_file(i))
+		if file_name.get_extension().to_lower() in MD_EXTS:
+			out.append(dir.get_path().path_join(file_name))
+		if out.size() >= MD_SCAN_LIMIT:
+			return
+	for i in range(dir.get_subdir_count()):
+		_collect_md_dir(dir.get_subdir(i), out)
+		if out.size() >= MD_SCAN_LIMIT:
+			return
 
 
 # ---------------------------------------------------------------------------
